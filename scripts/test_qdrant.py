@@ -1,5 +1,5 @@
 
-from maintidoc.indexing.qdrant_client import MaintiDocQdrant
+from maintidoc.indexing.qdrant_manager import MaintiDocQdrant
 from maintidoc.indexing.text_index import TextIndexer
 from maintidoc.indexing.image_index import ImageIndexer
 

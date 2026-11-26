@@ -4,7 +4,7 @@ from PIL import Image
 from sentence_transformers import SentenceTransformer
 from qdrant_client.models import PointStruct
 
-from maintidoc.indexing.qdrant_client import (
+from maintidoc.indexing.qdrant_manager import (
     MaintiDocQdrant,
     IMAGE_COLLECTION
 )
@@ -29,7 +29,7 @@ class ImageIndexer:
         identity = f"{document_id}:{version}:{element_id}"
         return str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
 
-    def index_records(self, records):
+    def index_records_image(self, records):
         points = []
 
         for record in records:
@@ -123,3 +123,12 @@ class ImageIndexer:
 
     def close(self):
         self.db.close()
+
+def index_records_image(records):
+    """Module-level wrapper for image/figure indexing."""
+    device = device or ("cuda" if _torch_cuda_available() else "cpu")
+    indexer = ImageIndexer()
+    try:
+        return indexer.index_records_image(records)
+    finally:
+        indexer.close()

@@ -2,7 +2,7 @@ import uuid
 from sentence_transformers import SentenceTransformer
 from qdrant_client.models import PointStruct, Filter, FieldCondition, MatchValue
 
-from maintidoc.indexing.qdrant_client import (
+from maintidoc.indexing.qdrant_manager import (
     MaintiDocQdrant,
     TEXT_COLLECTION
 )
@@ -24,7 +24,7 @@ class TextIndexer:
         identity = f"{document_id}:{version}:{element_id}"
         return str(uuid.uuid5(uuid.NAMESPACE_URL, identity))
 
-    def index_records(self, records):
+    def index_records_text(self, records):
         texts = []
         valid_records = []
 
@@ -147,3 +147,12 @@ class TextIndexer:
 
     def close(self):
         self.db.close()
+
+def index_records_text(records):
+    """Module-level wrapper for text/table indexing."""
+    indexer = TextIndexer()
+    device = device or ("cuda" if _torch_cuda_available() else "cpu")
+    try:
+        return indexer.index_records_text(records)
+    finally:
+        indexer.close()
