@@ -4,8 +4,8 @@ import logging
 from pathlib import Path
 from typing import Any
 
-from maintidoc.indexing.text_index import index_records_text
 from maintidoc.indexing.image_index import index_records_image
+from maintidoc.indexing.text_index import index_records_text
 
 logger = logging.getLogger(__name__)
 

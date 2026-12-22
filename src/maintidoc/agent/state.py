@@ -16,3 +16,7 @@ class AgentState(TypedDict, total=False):
     retry_count: int
     trace_id: str
     records_path: str
+    equipment_id: str | None
+    mcp_tool: Literal["history", "tickets"] | None
+    draft_id: str | None
+    idempotency_key: str | None

@@ -1,22 +1,33 @@
 import json
+import tempfile
+from pathlib import Path
 from typing import Annotated
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from maintidoc.agent.graph import run_agent
 from maintidoc.config import settings
+from maintidoc.ingestion.pipeline import process_pdf
 from maintidoc.mcp.tools import DemoStore
+from maintidoc.security.audit import AuditLogger
 from maintidoc.security.auth import (
     Principal,
     create_token,
     verify_password,
     verify_token,
 )
-from maintidoc.security.permissions import has_permission
+from maintidoc.security.paths import (
+    resolve_asset_path,
+    resolve_records_path,
+)
+from maintidoc.security.permissions import can_read_document, has_permission
 
 router = APIRouter()
 store = DemoStore(settings.demo_db_path)
+audit = AuditLogger(settings.audit_log_path)
 
 
 class LoginRequest(BaseModel):
@@ -34,6 +45,11 @@ class DraftRequest(BaseModel):
     equipment_id: str
     subject: str
     description: str
+    trace_id: str
+
+
+class CommitRequest(BaseModel):
+    idempotency_key: str
     trace_id: str
 
 
@@ -68,17 +84,107 @@ def chat(
     request: ChatRequest,
     principal: Annotated[Principal, Depends(current_principal)],
 ) -> dict:
+    trace_id = str(uuid4())
     state = run_agent(
         {
             "question": request.question,
             "user_id": principal.user_id,
             "roles": list(principal.roles),
             "records_path": request.records_path,
-            "trace_id": "api",
+            "trace_id": trace_id,
             "retry_count": 0,
         }
     )
-    return state.get("answer") or {"status": "insufficient_evidence"}
+    answer = state.get("answer") or {"status": "insufficient_evidence"}
+    answer["trace_id"] = trace_id
+    audit.log(
+        user_id=principal.user_id,
+        action="chat",
+        resource="documents",
+        result=answer["status"],
+        trace_id=trace_id,
+    )
+    return answer
+
+
+@router.get("/sources/{source_id}")
+def get_source(
+    source_id: str,
+    records_path: str,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> FileResponse:
+    trace_id = str(uuid4())
+    try:
+        records = resolve_records_path(records_path, settings.processed_dir)
+    except (PermissionError, ValueError, FileNotFoundError) as exc:
+        raise HTTPException(400, "chemin de records invalide") from exc
+    record = None
+    with records.open(encoding="utf-8") as file:
+        for line in file:
+            if not line.strip():
+                continue
+            candidate = json.loads(line)
+            if candidate.get("element_id") == source_id:
+                record = candidate
+                break
+    if record is None:
+        raise HTTPException(404, "source introuvable")
+    if not can_read_document(principal, record.get("acl_roles", [])):
+        audit.log(
+            user_id=principal.user_id,
+            action="read_source",
+            resource=source_id,
+            result="forbidden",
+            trace_id=trace_id,
+        )
+        raise HTTPException(403, "source interdite")
+    asset_path = record.get("asset_path")
+    if not asset_path:
+        raise HTTPException(404, "fichier source absent")
+    try:
+        resolved = resolve_asset_path(
+            asset_path,
+            settings.processed_dir,
+        )
+    except (PermissionError, FileNotFoundError) as exc:
+        raise HTTPException(400, "asset invalide") from exc
+    audit.log(
+        user_id=principal.user_id,
+        action="read_source",
+        resource=source_id,
+        result="allowed",
+        trace_id=trace_id,
+    )
+    return FileResponse(resolved)
+
+
+@router.post("/documents/ingest")
+async def ingest_document(
+    upload: Annotated[UploadFile, File()],
+    acl_roles: Annotated[str, Form()] = "technician,supervisor",
+    principal: Annotated[Principal, Depends(current_principal)] = None,
+) -> dict:
+    if not has_permission(principal, "admin_documents"):
+        raise HTTPException(403, "permission insuffisante")
+    content = await upload.read(settings.max_upload_bytes + 1)
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(413, "PDF trop volumineux")
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(400, "fichier PDF invalide")
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as file:
+            file.write(content)
+            temp_path = Path(file.name)
+        roles = [role.strip() for role in acl_roles.split(",") if role.strip()]
+        return process_pdf(
+            temp_path,
+            output_dir=settings.processed_dir,
+            acl_roles=roles,
+        )
+    finally:
+        if temp_path:
+            temp_path.unlink(missing_ok=True)
 
 
 @router.post("/tickets/drafts")
@@ -96,6 +202,26 @@ def create_draft(
         created_by=principal.user_id,
         trace_id=request.trace_id,
     )
+
+
+@router.get("/equipment/{equipment_id}/history")
+def equipment_history(
+    equipment_id: str,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> list[dict]:
+    if not has_permission(principal, "read_business"):
+        raise HTTPException(403, "permission insuffisante")
+    return store.get_history(equipment_id)
+
+
+@router.get("/tickets/open")
+def open_tickets(
+    equipment_id: str | None = None,
+    principal: Annotated[Principal, Depends(current_principal)] = None,
+) -> list[dict]:
+    if not has_permission(principal, "read_business"):
+        raise HTTPException(403, "permission insuffisante")
+    return store.get_open_tickets(equipment_id)
 
 
 @router.post("/tickets/{draft_id}/approve")
@@ -118,3 +244,18 @@ def reject_draft(
     if not has_permission(principal, "approve_ticket"):
         raise HTTPException(403, "approbation interdite")
     return store.reject_draft(draft_id, principal.user_id, trace_id)
+
+
+@router.post("/tickets/{draft_id}/commit")
+def commit_draft(
+    draft_id: str,
+    request: CommitRequest,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> dict:
+    if not has_permission(principal, "approve_ticket"):
+        raise HTTPException(403, "approbation requise")
+    return store.commit_ticket(
+        draft_id=draft_id,
+        idempotency_key=request.idempotency_key,
+        trace_id=request.trace_id,
+    )

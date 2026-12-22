@@ -1,10 +1,11 @@
-from dataclasses import replace
 from collections import defaultdict
+from dataclasses import replace
 
-from maintidoc.retrieval.schemas import RetrievalResult
-
-from maintidoc.retrieval.semantic import semantic_search
+from maintidoc.config import settings
 from maintidoc.retrieval.lexical import lexical_search
+from maintidoc.retrieval.rerank import rerank_candidates
+from maintidoc.retrieval.schemas import RetrievalResult
+from maintidoc.retrieval.semantic import semantic_search
 from maintidoc.retrieval.visual import visual_search
 
 
@@ -66,6 +67,8 @@ def hybrid_search(
     lexical_top_k: int = 10,
     visual_top_k: int = 5,
     include_visual: bool = True,
+    include_lexical: bool = True,
+    rerank: bool | None = None,
 ) -> list[RetrievalResult]:
 
     if not query.strip():
@@ -80,17 +83,16 @@ def hybrid_search(
         user_roles=user_roles,
     )
 
-    lexical_results = lexical_search(
-        query=query,
-        records_path=records_path,
-        top_k=lexical_top_k,
-        user_roles=user_roles,
-    )
+    result_lists = [semantic_results]
 
-    result_lists = [
-        semantic_results,
-        lexical_results,
-    ]
+    if include_lexical:
+        lexical_results = lexical_search(
+            query=query,
+            records_path=records_path,
+            top_k=lexical_top_k,
+            user_roles=user_roles,
+        )
+        result_lists.append(lexical_results)
 
     if include_visual:
 
@@ -105,5 +107,24 @@ def hybrid_search(
     fused_results = reciprocal_rank_fusion(
         result_lists=result_lists,
     )
+
+    should_rerank = settings.reranker_enabled if rerank is None else rerank
+    if should_rerank:
+        textual = [
+            item
+            for item in fused_results
+            if item.modality in {"text", "table"}
+        ]
+        visual = [
+            item
+            for item in fused_results
+            if item.modality not in {"text", "table"}
+        ]
+        reranked = rerank_candidates(
+            query,
+            textual,
+            top_k=top_k,
+        )
+        return reranked + visual[: max(0, top_k - len(reranked))]
 
     return fused_results[:top_k]

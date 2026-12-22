@@ -21,6 +21,28 @@ disponible.
 Le modèle par défaut est `qwen3.5:0.8b`. Pour utiliser un autre modèle,
 modifier `OLLAMA_MODEL` dans `.env`.
 
+## CUDA / GPU
+
+`MAINTIDOC_DEVICE=auto` utilise CUDA dès qu'une GPU NVIDIA est disponible,
+sinon il revient automatiquement à `cpu`. Pour imposer CUDA:
+
+```dotenv
+MAINTIDOC_DEVICE=cuda
+```
+
+Une valeur `cuda` explicite échoue clairement si aucune GPU CUDA n'est
+disponible. Vérifier la sélection:
+
+```powershell
+uv run python -c "import torch; from maintidoc.config import resolve_device, settings; print(torch.cuda.is_available(), resolve_device(settings.maintidoc_device))"
+```
+
+Pour Docker avec NVIDIA Container Toolkit:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+```
+
 Sur Windows, si `ollama` n'est pas dans le `PATH` :
 
 ```powershell
@@ -46,6 +68,15 @@ uv run ruff check .
 uv run pytest -q
 uv run python scripts/evaluate.py
 ```
+
+Le script d'évaluation exécute E0 à E4 et écrit les mesures dans MLflow
+(tracking local `mlruns`). Les questions annotées sont dans
+`data/evaluation/questions.jsonl`.
+
+Les routes `/sources/{source_id}`, `/documents/ingest`,
+`/equipment/{id}/history`, `/tickets/open` et `/tickets/{draft_id}/commit`
+sont protégées par le jeton et les rôles. Les chemins de sources sont limités
+au répertoire `data/processed`.
 
 ## Limites
 

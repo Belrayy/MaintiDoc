@@ -22,8 +22,7 @@ services:
       QDRANT_URL: http://qdrant:6333
       OLLAMA_HOST: http://host.docker.internal:11434
     volumes:
-      - ./data/processed:/app/data/processed:ro
-      - ./data/demo:/app/data/demo
+      - ./data:/app/data
     depends_on:
       qdrant:
         condition: service_healthy

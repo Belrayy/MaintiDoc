@@ -1,16 +1,15 @@
-import os
 from functools import lru_cache
 
-from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
-    Filter,
     FieldCondition,
+    Filter,
     MatchAny,
 )
+from sentence_transformers import SentenceTransformer
 
+from maintidoc.config import resolve_device, settings
 from maintidoc.retrieval.schemas import RetrievalResult
-
 
 COLLECTION_NAME = "maintidoc_text"
 MODEL_NAME = "BAAI/bge-m3"
@@ -18,22 +17,17 @@ MODEL_NAME = "BAAI/bge-m3"
 
 @lru_cache(maxsize=1)
 def get_model():
-    device = os.getenv("MAINTIDOC_DEVICE", "cpu")
-
     return SentenceTransformer(
         MODEL_NAME,
-        device=device,
+        device=resolve_device(settings.maintidoc_device),
     )
 
 
 @lru_cache(maxsize=1)
 def get_qdrant_client():
     return QdrantClient(
-        url=os.getenv(
-            "QDRANT_URL",
-            "http://localhost:6333"
-        ),
-        api_key=os.getenv("QDRANT_API_KEY") or None,
+        url=settings.qdrant_url,
+        api_key=settings.qdrant_api_key or None,
     )
 
 

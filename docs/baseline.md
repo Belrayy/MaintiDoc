@@ -17,9 +17,8 @@ une estimation.
 
 ## Qualité logicielle
 
-- `uv run pytest -q`: 12 tests réussis
-- `uv run ruff check src scripts apps tests`: 16 erreurs d'import/variables
-  inutilisées encore présentes
+- `uv run pytest -q`: 18 tests réussis
+- `uv run ruff check src scripts apps tests`: aucune erreur
 - `uv run python -m compileall -q src scripts apps`: aucune erreur
 
 ## Services externes
@@ -31,6 +30,15 @@ une estimation.
 - Test agent: `run_agent` termine avec `qwen3.5:0.8b`; le modèle produit
   une abstention structurée sans problème de citation. Une citation
   incohérente déclenche toujours l'abstention contrôlée prévue.
+- CUDA: `MAINTIDOC_DEVICE=auto` sélectionne CUDA si disponible, sinon CPU.
+  Cette machine ne dispose pas de CUDA; la sélection observée est `cpu`.
+- Reranking: `BAAI/bge-reranker-v2-m3` est configurable et peut utiliser
+  CUDA automatiquement.
+- Checkpoint: LangGraph utilise `data/checkpoints.sqlite` et reprend un état
+  interrompu avec le même `thread_id`.
+- Évaluation: 20 questions annotées sont disponibles dans
+  `data/evaluation/questions.jsonl`; E0 à E4 sont définis dans
+  `scripts/evaluate.py` avec journalisation MLflow locale.
 - Docker Compose: API, Qdrant et Streamlit démarrés avec succès.
 - Qdrant: collections persistantes `maintidoc_text` (31 points) et
   `maintidoc_images` (8 points).

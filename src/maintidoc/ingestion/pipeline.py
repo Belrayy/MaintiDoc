@@ -1,4 +1,3 @@
-import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -7,13 +6,12 @@ from typing import Any
 import fitz
 from PIL import Image
 
-from maintidoc.schemas import DocumentManifest, ExtractedRecord
-from maintidoc.ingestion.pdf_parser import (
-    extract_pages, make_document_id, sha256_file
-)
-from maintidoc.ingestion.tables import extract_tables
-from maintidoc.ingestion.images import extract_images
 from maintidoc.ingestion.chunking import build_chunks
+from maintidoc.ingestion.images import extract_images
+from maintidoc.ingestion.pdf_parser import extract_pages, make_document_id, sha256_file
+from maintidoc.ingestion.tables import extract_tables
+from maintidoc.schemas import DocumentManifest, ExtractedRecord
+
 
 def _write_json(path: Path, value: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)

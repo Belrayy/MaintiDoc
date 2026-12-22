@@ -1,7 +1,17 @@
+import re
+
 from maintidoc.agent.state import AgentState
-from maintidoc.generation.citations import validate_citations
+from maintidoc.config import settings
+from maintidoc.generation.citations import (
+    validate_citation_semantics,
+    validate_citations,
+)
 from maintidoc.generation.ollama_client import generate_answer
+from maintidoc.mcp.client import MCPClient
+from maintidoc.mcp.tools import DemoStore
 from maintidoc.retrieval.hybrid import hybrid_search
+from maintidoc.security.auth import Principal
+from maintidoc.security.permissions import has_permission
 
 
 def authenticate_and_authorize(state: AgentState) -> AgentState:
@@ -20,6 +30,63 @@ def classify_intent(state: AgentState) -> AgentState:
         state["intent"] = "documentation"
     else:
         state["intent"] = "ambiguous"
+    equipment = re.search(r"\bEQ-\d+\b", state["question"], re.IGNORECASE)
+    if equipment:
+        state["equipment_id"] = equipment.group(0).upper()
+    return state
+
+
+def route_tool_call(state: AgentState) -> AgentState:
+    principal = Principal(state["user_id"], tuple(state["roles"]))
+    if not has_permission(principal, "read_business"):
+        raise PermissionError("lecture métier interdite")
+    if state.get("intent") == "history":
+        state["mcp_tool"] = "history"
+    elif state.get("intent") == "tickets":
+        state["mcp_tool"] = "tickets"
+    else:
+        raise ValueError("outil MCP indisponible pour cet intent")
+    return state
+
+
+def execute_tool_call(state: AgentState) -> AgentState:
+    client = MCPClient(DemoStore(settings.demo_db_path))
+    tool = state.get("mcp_tool")
+    if tool == "history":
+        if not state.get("equipment_id"):
+            raise ValueError("equipment_id requis pour l'historique")
+        rows = client.get_equipment_history(state["equipment_id"])
+        source_id = f"mcp:history:{state['equipment_id']}"
+    elif tool == "tickets":
+        rows = client.get_open_tickets(state.get("equipment_id"))
+        source_id = f"mcp:tickets:{state.get('equipment_id') or 'all'}"
+    else:
+        raise ValueError("outil MCP inconnu")
+
+    content = "\n".join(str(row) for row in rows)
+    state["retrieved_evidence"] = [
+        {
+            "source_id": source_id,
+            "document_id": "maintidoc-demo",
+            "page": 1,
+            "modality": "tool",
+            "content": content or "aucune donnée",
+        }
+    ]
+    state["answer"] = {
+        "status": "answer",
+        "answer": content or "Aucune donnée trouvée.",
+        "citations": [
+            {
+                "source_id": source_id,
+                "document_id": "maintidoc-demo",
+                "page": 1,
+                "excerpt": content[:500],
+            }
+        ],
+        "uncertainties": [],
+        "clarification_question": None,
+    }
     return state
 
 
@@ -81,6 +148,13 @@ def validate_answer(state: AgentState) -> AgentState:
         answer,
         state.get("retrieved_evidence", []),
     )
+    if not state.get("mcp_tool"):
+        state["citation_issues"].extend(
+            validate_citation_semantics(
+                answer,
+                state.get("retrieved_evidence", []),
+            )
+        )
     return state
 
 

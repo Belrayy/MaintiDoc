@@ -1,11 +1,10 @@
-import json
 import dataclasses
+import json
 
-from maintidoc.retrieval.semantic import semantic_search
-from maintidoc.retrieval.lexical import lexical_search
-from maintidoc.retrieval.visual import visual_search
 from maintidoc.retrieval.hybrid import hybrid_search
-
+from maintidoc.retrieval.lexical import lexical_search
+from maintidoc.retrieval.semantic import semantic_search
+from maintidoc.retrieval.visual import visual_search
 
 RECORDS_PATH = (
     "../data/processed/doc_38078f060d3c7489/"

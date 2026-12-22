@@ -1,22 +1,21 @@
-import os
 import re
-
 from functools import lru_cache
 
 import torch
-from sentence_transformers import SentenceTransformer
-from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-from transformers import MarianTokenizer, MarianMTModel
-
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
-    Filter,
     FieldCondition,
+    Filter,
     MatchAny,
 )
+from sentence_transformers import SentenceTransformer
+from transformers import (
+    MarianMTModel,
+    MarianTokenizer,
+)
 
+from maintidoc.config import resolve_device, settings
 from maintidoc.retrieval.schemas import RetrievalResult
-
 
 COLLECTION_NAME = "maintidoc_images"
 
@@ -39,26 +38,20 @@ TECHNICAL_TERMS = re.compile(
 
 @lru_cache(maxsize=1)
 def get_clip_model():
-
-    device = os.getenv("MAINTIDOC_DEVICE", "cpu")
-
     return SentenceTransformer(
         CLIP_MODEL,
-        device=device,
+        device=resolve_device(settings.maintidoc_device),
     )
 
 
 @lru_cache(maxsize=1)
 def get_translation_model():
-
-    device = os.getenv("MAINTIDOC_DEVICE", "cpu")
-
     tokenizer = MarianTokenizer.from_pretrained(
         TRANSLATION_MODEL
     )
     model = MarianMTModel.from_pretrained(
         TRANSLATION_MODEL
-    ).to(device)
+    ).to(resolve_device(settings.maintidoc_device))
     model.eval()
 
     return tokenizer, model
@@ -68,14 +61,12 @@ def get_translation_model():
 def get_qdrant_client():
 
     return QdrantClient(
-        url=os.getenv(
-            "QDRANT_URL",
-            "http://localhost:6333",
-        ),
-        api_key=os.getenv("QDRANT_API_KEY") or None,
+        url=settings.qdrant_url,
+        api_key=settings.qdrant_api_key or None,
     )
 
 
+@lru_cache(maxsize=128)
 def translate_query(query: str) -> str:
 
     protected_terms = []

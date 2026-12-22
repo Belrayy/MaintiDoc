@@ -1,13 +1,11 @@
 import json
 import re
-
-from pathlib import Path
 from functools import lru_cache
+from pathlib import Path
 
 from rank_bm25 import BM25Okapi
 
 from maintidoc.retrieval.schemas import RetrievalResult
-
 
 TOKEN_PATTERN = re.compile(
     r"[A-Za-z]+(?:[-_][A-Za-z0-9]+)*|\d+"

@@ -1,5 +1,6 @@
-from maintidoc.schemas import ExtractedRecord
 from maintidoc.ingestion.chunking import build_chunks
+from maintidoc.schemas import ExtractedRecord
+
 
 def test_chunks_keep_page_and_parent():
     record = ExtractedRecord(

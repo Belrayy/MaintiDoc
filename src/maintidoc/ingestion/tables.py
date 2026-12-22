@@ -1,10 +1,10 @@
 import csv
 import io
-from pathlib import Path
 
 import fitz
 
 from maintidoc.schemas import ExtractedRecord
+
 
 def _clean_cell(value) -> str:
     if value is None:

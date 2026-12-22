@@ -1,5 +1,7 @@
 import re
+
 from maintidoc.schemas import ExtractedRecord
+
 
 def _split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
     text = re.sub(r"[ \t]+", " ", text).strip()

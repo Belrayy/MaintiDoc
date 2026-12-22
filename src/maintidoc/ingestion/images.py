@@ -1,9 +1,10 @@
-from pathlib import Path
 import hashlib
+from pathlib import Path
 
 import fitz
 
 from maintidoc.schemas import ExtractedRecord
+
 
 def _image_record(
     data: bytes,

@@ -28,3 +28,28 @@ def evaluate_questions(
     if count:
         results = {name: value / count for name, value in results.items()}
     return results
+
+
+def evaluate_experiments(
+    questions_path: str | Path,
+    searchers: dict[str, object],
+) -> dict[str, dict[str, float]]:
+    return {
+        name: evaluate_questions(questions_path, search)
+        for name, search in searchers.items()
+    }
+
+
+def log_experiments(
+    experiments: dict[str, dict[str, float]],
+    *,
+    parameters: dict[str, object] | None = None,
+) -> None:
+    import mlflow
+
+    mlflow.set_experiment("MaintiDoc")
+    for name, metrics in experiments.items():
+        with mlflow.start_run(run_name=name):
+            if parameters:
+                mlflow.log_params(parameters)
+            mlflow.log_metrics(metrics)

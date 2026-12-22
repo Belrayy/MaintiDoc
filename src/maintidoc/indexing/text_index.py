@@ -3,12 +3,16 @@ import uuid
 from qdrant_client.models import FieldCondition, Filter, MatchValue, PointStruct
 from sentence_transformers import SentenceTransformer
 
+from maintidoc.config import resolve_device, settings
 from maintidoc.indexing.qdrant_manager import TEXT_COLLECTION, MaintiDocQdrant
 
 
 class TextIndexer:
     def __init__(self, model_name="BAAI/bge-m3", device=None):
-        self.model = SentenceTransformer(model_name, device=device)
+        self.model = SentenceTransformer(
+            model_name,
+            device=resolve_device(device or settings.maintidoc_device),
+        )
         self.db = MaintiDocQdrant()
         self.vector_size = self.model.get_sentence_embedding_dimension()
         self.db.create_collection(TEXT_COLLECTION, self.vector_size)
