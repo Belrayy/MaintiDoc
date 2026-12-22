@@ -70,7 +70,7 @@ def validate_records(
             )
 
         if not isinstance(record["acl_roles"], list):
-            raise ValueError(
+            raise TypeError(
                 f"Invalid acl_roles in record {index}"
             )
 

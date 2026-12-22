@@ -28,7 +28,7 @@ def _write_preview(source: Path, destination: Path, max_size=(500, 500)) -> None
             image.thumbnail(max_size)
             destination.parent.mkdir(parents=True, exist_ok=True)
             image.convert("RGB").save(destination, format="JPEG", quality=85)
-    except Exception:
+    except (OSError, ValueError):
         return
 
 def _record_to_dict(record: ExtractedRecord) -> dict:

@@ -8,6 +8,7 @@ from PIL import Image
 
 from maintidoc.schemas import ExtractedRecord
 
+
 def sha256_file(path: str | Path) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as file:
@@ -53,7 +54,7 @@ def extract_pages(
                 if len(ocr_text) > len(text):
                     text = ocr_text
                     extraction_method = "ocr"
-            except (RuntimeError, Exception) as exc:
+            except (RuntimeError, OSError, ValueError) as exc:
                 extraction_method = "pymupdf_ocr_unavailable"
                 ocr_error = str(exc)
             else:

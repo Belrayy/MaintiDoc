@@ -1,16 +1,14 @@
 import uuid
-from sentence_transformers import SentenceTransformer
-from qdrant_client.models import PointStruct, Filter, FieldCondition, MatchValue
 
-from maintidoc.indexing.qdrant_manager import (
-    MaintiDocQdrant,
-    TEXT_COLLECTION
-)
+from qdrant_client.models import FieldCondition, Filter, MatchValue, PointStruct
+from sentence_transformers import SentenceTransformer
+
+from maintidoc.indexing.qdrant_manager import TEXT_COLLECTION, MaintiDocQdrant
 
 
 class TextIndexer:
-    def __init__(self, model_name="BAAI/bge-m3"):
-        self.model = SentenceTransformer(model_name)
+    def __init__(self, model_name="BAAI/bge-m3", device=None):
+        self.model = SentenceTransformer(model_name, device=device)
         self.db = MaintiDocQdrant()
         self.vector_size = self.model.get_sentence_embedding_dimension()
         self.db.create_collection(TEXT_COLLECTION, self.vector_size)
@@ -90,7 +88,7 @@ class TextIndexer:
         document_version=None,
         acl_roles=None
     ):
-        from qdrant_client.models import Filter, FieldCondition, MatchValue, MatchAny
+        from qdrant_client.models import MatchAny
 
         embedding = self.model.encode(
             query,
@@ -148,10 +146,9 @@ class TextIndexer:
     def close(self):
         self.db.close()
 
-def index_records_text(records):
+def index_records_text(records, device=None):
     """Module-level wrapper for text/table indexing."""
-    indexer = TextIndexer()
-    device = device or ("cuda" if _torch_cuda_available() else "cpu")
+    indexer = TextIndexer(device=device)
     try:
         return indexer.index_records_text(records)
     finally:

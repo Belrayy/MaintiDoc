@@ -1,11 +1,11 @@
 import os
+
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance,
-    VectorParams,
     PayloadSchemaType,
+    VectorParams,
 )
-
 
 TEXT_COLLECTION = "maintidoc_text"
 IMAGE_COLLECTION = "maintidoc_images"
@@ -14,7 +14,9 @@ IMAGE_COLLECTION = "maintidoc_images"
 class MaintiDocQdrant:
     def __init__(self, url=None):
         self.client = QdrantClient(
-            url=url or os.getenv("QDRANT_URL", "http://localhost:6333")
+            url=url or os.getenv("QDRANT_URL", "http://localhost:6333"),
+            api_key=os.getenv("QDRANT_API_KEY") or None,
+            check_compatibility=False,
         )
 
     def create_collection(self, collection_name, vector_size):
@@ -38,11 +40,7 @@ class MaintiDocQdrant:
             self.client.create_payload_index(
                 collection_name=collection_name,
                 field_name=field,
-                field_schema=(
-                    PayloadSchemaType.KEYWORD
-                    if field != "document_version"
-                    else PayloadSchemaType.KEYWORD
-                )
+                field_schema=PayloadSchemaType.KEYWORD
             )
 
     def upsert(self, collection_name, points):
@@ -54,7 +52,7 @@ class MaintiDocQdrant:
             )
 
     def delete_document(self, collection_name, document_id):
-        from qdrant_client.models import Filter, FieldCondition, MatchValue
+        from qdrant_client.models import FieldCondition, Filter, MatchValue
 
         self.client.delete(
             collection_name=collection_name,

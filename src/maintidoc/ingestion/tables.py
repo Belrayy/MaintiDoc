@@ -51,10 +51,7 @@ def extract_tables(
     records = []
 
     for page_index, page in enumerate(pdf):
-        try:
-            found = page.find_tables()
-        except Exception:
-            continue
+        found = page.find_tables()
 
         for table_index, table in enumerate(found.tables, start=1):
             raw_rows = table.extract() or []

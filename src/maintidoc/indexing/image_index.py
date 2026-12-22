@@ -1,21 +1,20 @@
 import uuid
 from pathlib import Path
-from PIL import Image
-from sentence_transformers import SentenceTransformer
-from qdrant_client.models import PointStruct
 
-from maintidoc.indexing.qdrant_manager import (
-    MaintiDocQdrant,
-    IMAGE_COLLECTION
-)
+from PIL import Image
+from qdrant_client.models import PointStruct
+from sentence_transformers import SentenceTransformer
+
+from maintidoc.indexing.qdrant_manager import IMAGE_COLLECTION, MaintiDocQdrant
 
 
 class ImageIndexer:
     def __init__(
         self,
-        model_name="sentence-transformers/clip-ViT-B-32"
+        model_name="sentence-transformers/clip-ViT-B-32",
+        device=None,
     ):
-        self.model = SentenceTransformer(model_name)
+        self.model = SentenceTransformer(model_name, device=device)
         self.db = MaintiDocQdrant()
         self.vector_size = self.model.get_sentence_embedding_dimension()
         self.db.create_collection(IMAGE_COLLECTION, self.vector_size)
@@ -41,8 +40,8 @@ class ImageIndexer:
                 continue
 
             asset_path = record.get(
-                "asset_path",
-                metadata.get("asset_path")
+                "absolute_asset_path",
+                record.get("asset_path", metadata.get("asset_path")),
             )
 
             if not asset_path or not Path(asset_path).is_file():
@@ -124,10 +123,9 @@ class ImageIndexer:
     def close(self):
         self.db.close()
 
-def index_records_image(records):
+def index_records_image(records, device=None):
     """Module-level wrapper for image/figure indexing."""
-    device = device or ("cuda" if _torch_cuda_available() else "cpu")
-    indexer = ImageIndexer()
+    indexer = ImageIndexer(device=device)
     try:
         return indexer.index_records_image(records)
     finally:

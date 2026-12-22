@@ -1,2 +1,7 @@
 data
 src/maintidoc/indexing/__pycache__/
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.db
