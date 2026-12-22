@@ -8,7 +8,6 @@ from maintidoc.generation.citations import (
 )
 from maintidoc.generation.ollama_client import generate_answer
 from maintidoc.mcp.client import MCPClient
-from maintidoc.mcp.tools import DemoStore
 from maintidoc.retrieval.hybrid import hybrid_search
 from maintidoc.security.auth import Principal
 from maintidoc.security.permissions import has_permission
@@ -24,6 +23,11 @@ def classify_intent(state: AgentState) -> AgentState:
     question = state["question"].lower()
     if any(word in question for word in ("historique", "history")):
         state["intent"] = "history"
+    elif any(
+        phrase in question
+        for phrase in ("tickets ouverts", "liste des tickets", "consulter les tickets")
+    ):
+        state["intent"] = "tickets"
     elif "ticket" in question:
         state["intent"] = "create_ticket"
     elif "?" in question:
@@ -50,7 +54,7 @@ def route_tool_call(state: AgentState) -> AgentState:
 
 
 def execute_tool_call(state: AgentState) -> AgentState:
-    client = MCPClient(DemoStore(settings.demo_db_path))
+    client = MCPClient(url=settings.mcp_url)
     tool = state.get("mcp_tool")
     if tool == "history":
         if not state.get("equipment_id"):

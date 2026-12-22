@@ -1,15 +1,17 @@
 import json
 import tempfile
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated
 from uuid import uuid4
 
+import torch
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from maintidoc.agent.graph import run_agent
-from maintidoc.config import settings
+from maintidoc.config import resolve_device, settings
 from maintidoc.ingestion.pipeline import process_pdf
 from maintidoc.mcp.tools import DemoStore
 from maintidoc.security.audit import AuditLogger
@@ -67,6 +69,17 @@ def health() -> dict:
     return {"status": "ok"}
 
 
+@router.get("/health/gpu")
+def gpu_health() -> dict:
+    resolved = resolve_device(settings.maintidoc_device)
+    return {
+        "cuda_available": torch.cuda.is_available(),
+        "device_count": torch.cuda.device_count(),
+        "configured_device": settings.maintidoc_device,
+        "resolved_device": resolved,
+    }
+
+
 @router.post("/auth/login")
 def login(request: LoginRequest) -> dict:
     if not settings.demo_users_json or not settings.demo_password_hash:
@@ -84,6 +97,7 @@ def chat(
     request: ChatRequest,
     principal: Annotated[Principal, Depends(current_principal)],
 ) -> dict:
+    started = perf_counter()
     trace_id = str(uuid4())
     state = run_agent(
         {
@@ -103,8 +117,19 @@ def chat(
         resource="documents",
         result=answer["status"],
         trace_id=trace_id,
+        duration_ms=(perf_counter() - started) * 1000,
     )
     return answer
+
+
+@router.get("/traces/{trace_id}")
+def get_trace(
+    trace_id: str,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> list[dict]:
+    if not has_permission(principal, "read_business"):
+        raise HTTPException(403, "permission insuffisante")
+    return audit.get_trace(trace_id)
 
 
 @router.get("/sources/{source_id}")

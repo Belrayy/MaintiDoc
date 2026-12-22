@@ -17,7 +17,7 @@ une estimation.
 
 ## Qualité logicielle
 
-- `uv run pytest -q`: 18 tests réussis
+- `uv run pytest -q`: 19 tests réussis
 - `uv run ruff check src scripts apps tests`: aucune erreur
 - `uv run python -m compileall -q src scripts apps`: aucune erreur
 
@@ -32,6 +32,10 @@ une estimation.
   incohérente déclenche toujours l'abstention contrôlée prévue.
 - CUDA: `MAINTIDOC_DEVICE=auto` sélectionne CUDA si disponible, sinon CPU.
   Cette machine ne dispose pas de CUDA; la sélection observée est `cpu`.
+- Docker GPU: `docker-compose.gpu.yml` alloue une GPU NVIDIA au service API,
+  impose `MAINTIDOC_DEVICE=cuda` et vérifie CUDA dans le healthcheck.
+- MCP HTTP: le serveur MCP v2 est exposé sur `/mcp` et le workflow LangGraph
+  appelle ce serveur via `MCP_URL`.
 - Reranking: `BAAI/bge-reranker-v2-m3` est configurable et peut utiliser
   CUDA automatiquement.
 - Checkpoint: LangGraph utilise `data/checkpoints.sqlite` et reprend un état

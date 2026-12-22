@@ -1,10 +1,10 @@
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from maintidoc.config import settings
 from maintidoc.mcp.tools import DemoStore
 
 store = DemoStore(settings.demo_db_path)
-mcp = FastMCP("MaintiDoc")
+mcp = MCPServer("MaintiDoc")
 
 
 @mcp.tool()
@@ -31,4 +31,9 @@ def create_ticket(
 
 
 if __name__ == "__main__":
-    mcp.run()
+    mcp.run(
+        transport="streamable-http",
+        host="0.0.0.0",
+        port=8001,
+        streamable_http_path="/mcp",
+    )

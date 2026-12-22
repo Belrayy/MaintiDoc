@@ -1,5 +1,9 @@
 services:
   api:
+    environment:
+      MAINTIDOC_DEVICE: cuda
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
     deploy:
       resources:
         reservations:
@@ -7,3 +11,5 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"from maintidoc.config import resolve_device; assert resolve_device('cuda') == 'cuda'\""]

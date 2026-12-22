@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     demo_password_hash: str = ""
     demo_users_json: str = ""
     demo_db_path: str = "data/demo/maintidoc.db"
+    mcp_url: str = "http://localhost:8001/mcp"
     processed_dir: str = "data/processed"
     langgraph_db_path: str = "data/checkpoints.sqlite"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"

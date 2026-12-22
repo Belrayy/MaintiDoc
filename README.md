@@ -43,6 +43,19 @@ Pour Docker avec NVIDIA Container Toolkit:
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
 ```
 
+Le mode GPU active CUDA uniquement pour le service `api`. Le service `mcp`
+reste léger et utilise la base SQLite fictive. Vérifier l'accès GPU dans
+le conteneur:
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml exec api `
+  python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+Sur Docker Desktop Windows, activer l'utilisation GPU WSL2 et vérifier
+`nvidia-smi` dans le terminal WSL. Le pilote NVIDIA doit être installé sur
+l'hôte; les paquets CUDA sont fournis par les dépendances PyTorch.
+
 Sur Windows, si `ollama` n'est pas dans le `PATH` :
 
 ```powershell
@@ -68,6 +81,9 @@ uv run ruff check .
 uv run pytest -q
 uv run python scripts/evaluate.py
 ```
+
+Le service MCP est disponible sur `127.0.0.1:8001/mcp`. La route API
+`GET /health/gpu` indique si CUDA est disponible dans le conteneur.
 
 Le script d'évaluation exécute E0 à E4 et écrit les mesures dans MLflow
 (tracking local `mlruns`). Les questions annotées sont dans
