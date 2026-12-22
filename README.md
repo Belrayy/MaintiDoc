@@ -18,6 +18,9 @@ Configurer `.env` avant utilisation. `OLLAMA_MODEL` doit correspondre à un
 modèle réellement installé (`ollama list`). Aucun modèle ne doit être supposé
 disponible.
 
+Le modèle par défaut est `qwen3.5:0.8b`. Pour utiliser un autre modèle,
+modifier `OLLAMA_MODEL` dans `.env`.
+
 Sur Windows, si `ollama` n'est pas dans le `PATH` :
 
 ```powershell

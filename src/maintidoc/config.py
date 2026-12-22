@@ -1,5 +1,6 @@
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+import torch
 
 
 class Settings(BaseSettings):
@@ -9,11 +10,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    maintidoc_device: str = "cpu"
+    maintidoc_device: str = "cuda" if torch.cuda.is_available() else "cpu"
     qdrant_url: str = "http://localhost:6333"
     qdrant_api_key: str = ""
     ollama_host: str = "http://localhost:11434"
-    ollama_model: str = "qwen3.5:4b"
+    ollama_model: str = "qwen3.5:0.8b"
     text_collection: str = "maintidoc_text"
     image_collection: str = "maintidoc_images"
     top_k: int = 10

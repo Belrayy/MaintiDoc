@@ -17,7 +17,8 @@ def build_messages(question: str, evidence: list[dict]) -> list[dict]:
             continue
         content = content[:MAX_ITEM_CHARS]
         block = (
-            f"[{item.get('source_id')}] page {item.get('page')}: "
+            f"[{item.get('source_id')}] document_id={item.get('document_id')} "
+            f"page={item.get('page')}: "
             f"{content}"
         )
         separator_length = 2 if blocks else 0
