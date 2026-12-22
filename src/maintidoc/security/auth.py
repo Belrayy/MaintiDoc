@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from maintidoc.config import settings
 
+VALID_ROLES = frozenset({"viewer", "technician", "supervisor", "admin"})
+
 
 @dataclass(frozen=True)
 class Principal:
@@ -37,6 +39,11 @@ def verify_password(password: str, encoded: str) -> bool:
 def create_token(principal: Principal, ttl_seconds: int = 3600) -> str:
     if not settings.auth_secret:
         raise RuntimeError("MAINTIDOC_AUTH_SECRET doit être configuré.")
+    if not principal.user_id or not principal.roles:
+        raise ValueError("identité et rôles requis")
+    unknown_roles = set(principal.roles) - VALID_ROLES
+    if unknown_roles:
+        raise ValueError("rôle inconnu")
     payload = {
         "sub": principal.user_id,
         "roles": list(principal.roles),
@@ -61,8 +68,21 @@ def verify_token(token: str) -> Principal:
         if not hmac.compare_digest(expected, actual):
             raise ValueError("signature invalide")
         payload = json.loads(base64.urlsafe_b64decode(encoded.encode()))
-        if payload["exp"] < time.time():
+        if not isinstance(payload.get("sub"), str) or not payload["sub"]:
+            raise ValueError("identité invalide")
+        roles = payload.get("roles")
+        if (
+            not isinstance(roles, list)
+            or not roles
+            or not all(isinstance(role, str) for role in roles)
+            or set(roles) - VALID_ROLES
+        ):
+            raise ValueError("rôles invalides")
+        exp = payload.get("exp")
+        if isinstance(exp, bool) or not isinstance(exp, int):
+            raise TypeError("expiration invalide")
+        if exp < time.time():
             raise ValueError("token expiré")
-        return Principal(payload["sub"], tuple(payload["roles"]))
+        return Principal(payload["sub"], tuple(roles))
     except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         raise ValueError("token invalide") from exc

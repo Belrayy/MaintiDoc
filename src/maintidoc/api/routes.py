@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import torch
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from maintidoc.agent.graph import run_agent
@@ -16,6 +16,7 @@ from maintidoc.ingestion.pipeline import process_pdf
 from maintidoc.mcp.tools import DemoStore
 from maintidoc.security.audit import AuditLogger
 from maintidoc.security.auth import (
+    VALID_ROLES,
     Principal,
     create_token,
     verify_password,
@@ -97,6 +98,13 @@ def chat(
     request: ChatRequest,
     principal: Annotated[Principal, Depends(current_principal)],
 ) -> dict:
+    try:
+        records_path = resolve_records_path(
+            request.records_path,
+            settings.processed_dir,
+        )
+    except (PermissionError, ValueError, FileNotFoundError) as exc:
+        raise HTTPException(400, "chemin de records invalide") from exc
     started = perf_counter()
     trace_id = str(uuid4())
     state = run_agent(
@@ -104,7 +112,7 @@ def chat(
             "question": request.question,
             "user_id": principal.user_id,
             "roles": list(principal.roles),
-            "records_path": request.records_path,
+            "records_path": str(records_path),
             "trace_id": trace_id,
             "retry_count": 0,
         }
@@ -132,6 +140,30 @@ def get_trace(
     return audit.get_trace(trace_id)
 
 
+@router.get("/metrics")
+def metrics() -> dict:
+    return audit.summary()
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def dashboard() -> str:
+    summary = audit.summary()
+    return (
+        "<!doctype html><html><head><title>MaintiDoc observabilité</title>"
+        "<style>body{font-family:sans-serif;margin:2rem}"
+        "table{border-collapse:collapse}td,th{padding:.5rem;border:1px solid #ccc}"
+        "</style></head><body><h1>MaintiDoc observabilité</h1>"
+        "<table><tr><th>Mesure</th><th>Valeur</th></tr>"
+        f"<tr><td>Requêtes mesurées</td><td>{summary['count']}</td></tr>"
+        f"<tr><td>Latence moyenne (ms)</td><td>{summary['average_ms']:.2f}</td></tr>"
+        f"<tr><td>p50 (ms)</td><td>{summary['p50_ms']:.2f}</td></tr>"
+        f"<tr><td>p95 (ms)</td><td>{summary['p95_ms']:.2f}</td></tr>"
+        "</table><h2>Actions</h2><pre>"
+        f"{json.dumps(summary['actions'], ensure_ascii=False, indent=2)}"
+        "</pre></body></html>"
+    )
+
+
 @router.get("/sources/{source_id}")
 def get_source(
     source_id: str,
@@ -144,14 +176,17 @@ def get_source(
     except (PermissionError, ValueError, FileNotFoundError) as exc:
         raise HTTPException(400, "chemin de records invalide") from exc
     record = None
-    with records.open(encoding="utf-8") as file:
-        for line in file:
-            if not line.strip():
-                continue
-            candidate = json.loads(line)
-            if candidate.get("element_id") == source_id:
-                record = candidate
-                break
+    try:
+        with records.open(encoding="utf-8") as file:
+            for line in file:
+                if not line.strip():
+                    continue
+                candidate = json.loads(line)
+                if candidate.get("element_id") == source_id:
+                    record = candidate
+                    break
+    except (json.JSONDecodeError, OSError) as exc:
+        raise HTTPException(400, "records JSONL invalide") from exc
     if record is None:
         raise HTTPException(404, "source introuvable")
     if not can_read_document(principal, record.get("acl_roles", [])):
@@ -191,6 +226,12 @@ async def ingest_document(
 ) -> dict:
     if not has_permission(principal, "admin_documents"):
         raise HTTPException(403, "permission insuffisante")
+    filename = upload.filename or ""
+    content_type = upload.content_type or ""
+    if Path(filename).suffix.lower() != ".pdf":
+        raise HTTPException(400, "extension PDF requise")
+    if content_type not in {"application/pdf", "application/x-pdf"}:
+        raise HTTPException(400, "type PDF requis")
     content = await upload.read(settings.max_upload_bytes + 1)
     if len(content) > settings.max_upload_bytes:
         raise HTTPException(413, "PDF trop volumineux")
@@ -201,7 +242,15 @@ async def ingest_document(
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as file:
             file.write(content)
             temp_path = Path(file.name)
-        roles = [role.strip() for role in acl_roles.split(",") if role.strip()]
+        roles = list(
+            dict.fromkeys(
+                role.strip()
+                for role in acl_roles.split(",")
+                if role.strip()
+            )
+        )
+        if not roles or not set(roles) <= VALID_ROLES:
+            raise HTTPException(400, "rôles ACL invalides")
         return process_pdf(
             temp_path,
             output_dir=settings.processed_dir,

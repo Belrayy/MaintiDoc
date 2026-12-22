@@ -23,7 +23,7 @@ def test_graph_checkpoint_persists_and_resumes(monkeypatch, tmp_path):
 
     resumed = resume_agent(
         "persist-test",
-        human_approved=True,
+        human_approved=False,
     )
 
-    assert resumed["pending_action"]["approved"] is True
+    assert resumed["pending_action"]["approved"] is False

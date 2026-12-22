@@ -5,3 +5,4 @@ src/maintidoc/indexing/__pycache__/
 __pycache__/
 *.py[cod]
 *.db
+.maintidoc-token

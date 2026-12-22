@@ -82,6 +82,31 @@ uv run pytest -q
 uv run python scripts/evaluate.py
 ```
 
+## Sécurité
+
+- Les rôles sont validés côté serveur et les jetons HMAC sont vérifiés.
+- Les chemins `records_path` et les assets sont confinés à `data/processed`.
+- Les sources sont filtrées selon les ACL du document.
+- Les uploads sont limités à un PDF valide et les rôles ACL sont contrôlés.
+- Les preuves PDF sont traitées comme des données non fiables dans le prompt.
+- Toute création de ticket exige une approbation humaine vérifiée.
+
+## Client CLI
+
+Le client en ligne de commande remplace Telegram/Discord pour la démonstration:
+
+```powershell
+uv run python scripts/cli.py --api http://localhost:8000 login --user demo --password <mot-de-passe>
+uv run python scripts/cli.py chat "Que signifie le voyant orange ?" --records data/processed/doc_38078f060d3c7489/caec09fa5cadf689/records.jsonl
+uv run python scripts/cli.py history EQ-001
+uv run python scripts/cli.py tickets --equipment EQ-001
+uv run python scripts/cli.py draft --draft-id draft-1 --equipment EQ-001 --subject "Alerte" --description "Contrôle requis" --trace cli
+uv run python scripts/cli.py approve draft-1 --trace cli
+uv run python scripts/cli.py commit draft-1 --idempotency cli-1 --trace cli
+```
+
+Le jeton est enregistré dans `.maintidoc-token`, ignoré par Git.
+
 Le service MCP est disponible sur `127.0.0.1:8001/mcp`. La route API
 `GET /health/gpu` indique si CUDA est disponible dans le conteneur.
 

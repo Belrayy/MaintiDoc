@@ -17,7 +17,7 @@ une estimation.
 
 ## Qualité logicielle
 
-- `uv run pytest -q`: 19 tests réussis
+- `uv run pytest -q`: 35 tests réussis
 - `uv run ruff check src scripts apps tests`: aucune erreur
 - `uv run python -m compileall -q src scripts apps`: aucune erreur
 
@@ -36,6 +36,20 @@ une estimation.
   impose `MAINTIDOC_DEVICE=cuda` et vérifie CUDA dans le healthcheck.
 - MCP HTTP: le serveur MCP v2 est exposé sur `/mcp` et le workflow LangGraph
   appelle ce serveur via `MCP_URL`.
+- Sécurité: les rôles sont validés côté serveur, les jetons altérés sont
+  rejetés, les chemins de records sont confinés à `data/processed`, les ACL
+  sont appliquées aux sources et les uploads sont limités à un PDF valide.
+- Prompt injection: les preuves PDF sont placées dans une balise
+  `UNTRUSTED_DOCUMENT` et échappées; les instructions du document ne peuvent
+  pas modifier l'intention agentique.
+- Tickets: une création est refusée sans approbation humaine et après rejet.
+- E2E: PDF minimal → ingestion → Qdrant local → réponse JSON validée.
+- MCP: appel HTTP réel validé par test d'intégration.
+- Qdrant: persistance locale vérifiée après fermeture/réouverture.
+- Observabilité: `/metrics` expose count, moyenne, p50 et p95; `/dashboard`
+  fournit un tableau HTML simple.
+- CLI: `scripts/cli.py` communique avec l'API pour chat, historique, tickets
+  et approbation/commit.
 - Reranking: `BAAI/bge-reranker-v2-m3` est configurable et peut utiliser
   CUDA automatiquement.
 - Checkpoint: LangGraph utilise `data/checkpoints.sqlite` et reprend un état

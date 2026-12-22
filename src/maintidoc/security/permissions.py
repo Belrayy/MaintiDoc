@@ -1,4 +1,4 @@
-from maintidoc.security.auth import Principal
+from maintidoc.security.auth import VALID_ROLES, Principal
 
 ROLE_PERMISSIONS = {
     "viewer": {"read_documents"},
@@ -20,6 +20,8 @@ ROLE_PERMISSIONS = {
 
 
 def has_permission(principal: Principal, permission: str) -> bool:
+    if not set(principal.roles) <= VALID_ROLES:
+        return False
     return any(
         permission in ROLE_PERMISSIONS.get(role, set())
         for role in principal.roles

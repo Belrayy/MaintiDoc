@@ -170,6 +170,39 @@ def request_human_approval(state: AgentState) -> AgentState:
     return state
 
 
+def commit_ticket(state: AgentState) -> AgentState:
+    if not state.get("human_approved"):
+        state["answer"] = {
+            "status": "insufficient_evidence",
+            "answer": "Création annulée: approbation humaine requise.",
+            "citations": [],
+            "uncertainties": [],
+            "clarification_question": None,
+        }
+        return state
+
+    draft_id = state.get("draft_id")
+    idempotency_key = state.get("idempotency_key")
+    if not draft_id or not idempotency_key:
+        raise ValueError("draft_id et idempotency_key sont requis.")
+
+    ticket = MCPClient(url=settings.mcp_url).create_ticket(
+        draft_id=draft_id,
+        idempotency_key=idempotency_key,
+        trace_id=state.get("trace_id", "agent"),
+    )
+    state["pending_action"]["ticket_id"] = ticket.get("ticket_id")
+    state["pending_action"]["approved"] = True
+    state["answer"] = {
+        "status": "answer",
+        "answer": f"Ticket créé: {ticket.get('ticket_id')}",
+        "citations": [],
+        "uncertainties": [],
+        "clarification_question": None,
+    }
+    return state
+
+
 def finish(state: AgentState) -> AgentState:
     if state.get("citation_issues"):
         state["answer"] = {

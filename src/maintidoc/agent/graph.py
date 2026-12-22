@@ -6,6 +6,7 @@ from maintidoc.agent.nodes import (
     authenticate_and_authorize,
     clarify,
     classify_intent,
+    commit_ticket,
     execute_tool_call,
     finish,
     generate,
@@ -27,6 +28,7 @@ def build_graph(checkpointer=None):
     graph.add_node("generate", generate)
     graph.add_node("validate_answer", validate_answer)
     graph.add_node("request_human_approval", request_human_approval)
+    graph.add_node("commit_ticket", commit_ticket)
     graph.add_node("route_tool_call", route_tool_call)
     graph.add_node("execute_tool_call", execute_tool_call)
     graph.add_node("finish", finish)
@@ -57,7 +59,8 @@ def build_graph(checkpointer=None):
     graph.add_edge("clarify", "finish")
     graph.add_edge("generate", "validate_answer")
     graph.add_edge("validate_answer", "finish")
-    graph.add_edge("request_human_approval", "finish")
+    graph.add_edge("request_human_approval", "commit_ticket")
+    graph.add_edge("commit_ticket", "finish")
     graph.add_edge("route_tool_call", "execute_tool_call")
     graph.add_edge("execute_tool_call", "validate_answer")
     graph.add_edge("finish", END)
