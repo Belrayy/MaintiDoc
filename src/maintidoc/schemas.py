@@ -1,29 +1,20 @@
-from typing import Any, Literal
-from pydantic import BaseModel, Field
+from dataclasses import asdict, dataclass
+from typing import Optional
 
-Modality = Literal["text", "table", "image"]
 
-class ExtractedRecord(BaseModel):
-    document_id: str
-    document_sha256: str
-    document_version: str
-    source_path: str
-    element_id: str
-    modality: Modality
+@dataclass
+class RetrievalResult:
+    source_id: str
     page: int
-    content: str = ""
-    asset_path: str | None = None
-    figure_id: str | None = None
-    acl_roles: list[str] = Field(default_factory=list)
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    modality: str
+    rank: int
+    raw_score: float
+    content: Optional[str] = None
+    asset_path: Optional[str] = None
+    document_id: Optional[str] = None
+    document_version: Optional[str] = None
+    figure_id: Optional[str] = None
+    fusion_score: Optional[float] = None
 
-class DocumentManifest(BaseModel):
-    document_id: str
-    document_sha256: str
-    document_version: str
-    source_path: str
-    page_count: int
-    status: Literal["processed", "unchanged", "error"]
-    records_file: str | None = None
-    artifacts: list[dict[str, Any]] = Field(default_factory=list)
-    errors: list[str] = Field(default_factory=list)
+    def to_dict(self) -> dict:
+        return asdict(self)
